@@ -1,0 +1,50 @@
+name: CI
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    env:
+      MONGODB_URI: mongodb://127.0.0.1:27017/stockora_ci?replicaSet=rs0
+      TEST_MONGODB_URI: mongodb://127.0.0.1:27017/stockora_test?replicaSet=rs0
+      AUTH_SECRET: ci-only-secret-change-in-production-0123456789
+      AUTH_URL: http://127.0.0.1:3000
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: "npm"
+
+      - name: Install dependencies with lockfile
+        run: npm ci
+
+      - name: Start MongoDB replica set
+        uses: supercharge/mongodb-github-action@1.11.0
+        with:
+          mongodb-version: "7.0"
+          mongodb-replica-set: rs0
+
+      - name: Lint
+        run: npm run lint
+
+      - name: Typecheck
+        run: npm run typecheck
+
+      - name: Unit tests
+        run: npm run test
+
+      - name: Integration tests (MongoDB replica set)
+        run: npm run test:integration
+
+      - name: Build Next.js app
+        run: npm run build
